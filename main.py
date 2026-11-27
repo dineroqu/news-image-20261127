@@ -129,6 +129,24 @@ def _draw_lines(draw, x, y, lines, font, fill, leading):
     return y
 
 
+def _truncate(draw, text, font, max_width):
+    """Truncate text to a single line that fits max_width.
+
+    Defensive guard for single-line draws: while the text still exceeds the
+    width, drop the last word and append an ellipsis, so text can never be
+    silently clipped at the column edge.
+    """
+    if draw.textlength(text, font=font) <= max_width:
+        return text
+    words = text.split()
+    while words:
+        trial = " ".join(words) + " \u2026"
+        if draw.textlength(trial, font=font) <= max_width:
+            return trial
+        words.pop()
+    return "\u2026"
+
+
 def render_page():
     from PIL import Image, ImageDraw
 
@@ -188,9 +206,11 @@ def render_page():
         top = y + row * row_h
         draw.text((x, top), tag, font=tag_font, fill=ACCENT)
         lines = _wrap(draw, headline, story_head_font, col_w)
-        _draw_lines(draw, x, top + 14, lines[:1], story_head_font, INK, 18)
+        head = _truncate(draw, lines[0], story_head_font, col_w) if lines else ""
+        _draw_lines(draw, x, top + 14, [head], story_head_font, INK, 18)
         lines = _wrap(draw, summary, story_font, col_w)
-        _draw_lines(draw, x, top + 32, lines[:1], story_font, MUTED, 15)
+        summ = _truncate(draw, lines[0], story_font, col_w) if lines else ""
+        _draw_lines(draw, x, top + 32, [summ], story_font, MUTED, 15)
 
     y += 6 * row_h + 4
     draw.line([(EDGE, y), (PAGE_W - EDGE, y)], fill=RULE, width=2)
